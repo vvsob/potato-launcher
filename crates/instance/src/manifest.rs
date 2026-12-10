@@ -9,7 +9,7 @@ use utils::{
     paths::{DataDir, InstanceDirFS, VersionsDir},
 };
 
-use crate::localized::LocalizedString;
+use crate::{localized::LocalizedString, mod_sync::OptionalModSet};
 
 #[derive(thiserror::Error, Debug)]
 pub enum ManifestError {
@@ -120,11 +120,21 @@ impl VersionMetadataInfo {
     }
 }
 
+/// Bump only in case when old launchers wouldn't be able to run the new format.
+/// Launchers refuse to install entries with a higher format.
+pub const INSTANCE_FORMAT: u32 = 2;
+
+fn first_format() -> u32 {
+    1
+}
+
 /// A single entry in the instance manifest.
 /// This is used to get instance metadata.
 #[derive(Clone, Serialize, Deserialize, PartialEq)]
 pub struct InstanceManifestEntry {
     pub id: String,
+    #[serde(default = "first_format")]
+    pub format: u32,
     #[serde(default)]
     pub display_name: Option<LocalizedString>,
     pub url: Url,
@@ -140,9 +150,16 @@ pub struct InstanceManifestEntry {
     /// Such as `NeoForge`; unset for vanilla.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub loader: Option<String>,
+    /// Unset for hosts published before it existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub optional_sets: Option<Vec<OptionalModSet>>,
 }
 
 impl InstanceManifestEntry {
+    pub fn needs_newer_launcher(&self) -> bool {
+        self.format > INSTANCE_FORMAT
+    }
+
     pub fn to_check_task(&self, instance_dir: &InstanceDirFS) -> CheckTask {
         CheckTask {
             url: self.url.clone(),

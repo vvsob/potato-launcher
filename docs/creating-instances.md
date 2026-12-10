@@ -16,6 +16,8 @@ Forks of Prism, such as [Fjord Launcher](https://github.com/unmojang/FjordLaunch
 - **Cargo**: `cargo install --git https://github.com/Petr1Furious/potato-launcher potato`
 - **Nix**: `nix run github:Petr1Furious/potato-launcher#potato -- --help`
 
+If you build your own launcher from a fork, use `potato` from the fork's releases too. Players' launchers need to be at least as new as the `potato` that published the instance.
+
 `potato` needs `git`. For `rsync://` targets, you'll also need `rsync` and `ssh`, and for repos that use Git LFS, `git-lfs`.
 
 ## Quick start
@@ -122,13 +124,13 @@ exclude = ["config/somemod.toml"]
 
 ### `[client]`
 
-- **resource_sync**: When the launcher checks the client jar, libraries and assets.
+- **resource_sync**: When the launcher checks the client jar, libraries and assets. `on_update` checks them on install and update. `always` and `always_fast` also check them on every launch, the latter only comparing sizes. Default: `on_update`
 - **mod_sync**: How a player's `mods/` folder is reconciled with the pack. `delta` only touches the mods the pack changed, so players can add their own. `mirror` removes everything that isn't in the pack.
-- **required**: Index names of mods players can't remove.
-- **blocked**: Mods players can't add, as mod ids or `modrinth:<slug>`. Use `potato mod id <jar | modrinth:slug>` to find a mod id.
+- **required**: Ids of mods players can't remove.
+- **blocked**: Mods players can't add, as mod ids or `modrinth:<slug>`.
 - **optional_sets**: Groups of mods players can turn on or off in the launcher.
 
-Index names are the index file names without `.pw.toml`, or the jar name without `.jar` for a committed jar. `potato mod list` lists them with their mod ids.
+`potato mod list` shows the ids of the pack's mods. For other mods, use `potato mod id <jar | modrinth:slug>`.
 
 ### `[[paths]]`
 
@@ -137,7 +139,7 @@ The managed paths, and how the launcher applies each of them on clients. Only th
 Common fields:
 
 - **path**: Relative to the game folder.
-- **type**: `file`, `directory` or `config_options`
+- **type**: `file`, `directory`, `config_options` or `delete`
 - **apply_on**: `update` (only when the pack changes) or `always` (every launch). Default: `update`
 - **version**: Once a player has applied a rule with this version, it's skipped until you raise it. Useful for one-time changes players may undo later.
 
@@ -155,6 +157,8 @@ Common fields:
 
 - **config_type**: `json`, `yaml`, `toml` or `properties`. `properties` keeps each file's `=` or `:` separator, so it also works for `options.txt`.
 - **options**: A list of `{ key = ["section", "name"], value = ... }`
+
+`delete` removes a file or folder from players' game folders, such as a config a mod no longer uses. Add a `version` to delete it only once, so players can create it again. The path can't be in `mods/`, use `blocked` under `[client]` for that.
 
 Deeper paths win over shallower ones. For example, you can mark `config` as `skip_if_dir_exists` and still force one file inside it with a `file` rule.
 
@@ -185,6 +189,8 @@ To change them, use `potato mod set`:
 ```bash
 potato mod set <name> [--os <os>]... [--side <side>]
 ```
+
+`<name>` is the index file name without `.pw.toml`, or the jar name without `.jar` for a committed jar. `potato mod list` lists them.
 
 `--os all` makes a mod apply to every OS again. For packs, use `resourcepacks/<name>` and so on as the name.
 

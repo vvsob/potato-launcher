@@ -2,7 +2,7 @@ use gpui_kit::App;
 use launcher_bridge::{ExitOutcome, MessageToFrontend, NotificationLevel};
 use launcher_i18n::set_lang;
 
-use crate::{entity::DataEntities, notification_text::short_notification_text};
+use crate::entity::{DataEntities, notification::NotificationEntry};
 
 pub struct Processor {
     data: DataEntities,
@@ -48,8 +48,26 @@ impl Processor {
                     NotificationLevel::Info | NotificationLevel::Success => log::info!("{message}"),
                 }
                 self.data.notifications.update(cx, |entries, cx| {
-                    entries.push(level, short_notification_text(&message), cx);
+                    entries.push(level, message.to_string(), cx);
                 });
+            }
+            MessageToFrontend::InstallFailed { instance, message } => {
+                log::error!("{message}");
+                self.data.notifications.update(cx, |entries, cx| {
+                    entries.push_entry(
+                        NotificationEntry {
+                            level: NotificationLevel::Error,
+                            message: message.to_string(),
+                            instance: Some(instance),
+                        },
+                        cx,
+                    );
+                });
+            }
+            MessageToFrontend::JavaPathInvalid(instance) => {
+                self.data
+                    .java_resolve
+                    .update(cx, |cache, cx| cache.set_invalid(instance, cx));
             }
             MessageToFrontend::AuthPrompt { context, message } => {
                 log::info!("Auth prompt received: {context:?} {message:?}");
@@ -104,6 +122,16 @@ impl Processor {
                 self.data
                     .java_resolve
                     .update(cx, |cache, cx| cache.set(instance, path, cx));
+            }
+            MessageToFrontend::LogUploaded(url) => {
+                cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(url.to_string()));
+                self.data.notifications.update(cx, |entries, cx| {
+                    entries.push(
+                        NotificationLevel::Success,
+                        launcher_i18n::notifications::log_uploaded(),
+                        cx,
+                    );
+                });
             }
             MessageToFrontend::Quit => {
                 cx.quit();

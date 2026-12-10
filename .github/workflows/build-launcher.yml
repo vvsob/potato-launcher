@@ -35,7 +35,6 @@ jobs:
 
   binaries:
     name: Build binaries
-    needs: check
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -91,7 +90,6 @@ jobs:
 
   flatpak:
     name: Build Flatpak package
-    needs: check
     runs-on: ubuntu-latest
     container:
       image: ghcr.io/andyholmes/flatter/rust:25.08
@@ -152,7 +150,7 @@ jobs:
   release:
     name: Release
     if: ${{ github.ref_type == 'tag' }}
-    needs: [binaries, flatpak]
+    needs: [check, binaries, flatpak]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -163,13 +161,13 @@ jobs:
       - name: Resolve build environment
         run: ./scripts/ci/set-build-env.sh
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: launcher-*
           merge-multiple: true
           path: release/launcher
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: potato-*
           merge-multiple: true
